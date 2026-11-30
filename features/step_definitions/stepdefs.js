@@ -142,6 +142,17 @@ function rollbackTempfiles(context) {
     }
 }
 
+/**
+ * Haalt de logregels van een Docker-container op.
+ *
+ * Leest stdout en stderr, splitst de uitvoer op regels en slaat lege regels over.
+ * Een regel met een JSON-logregel (herkenbaar aan `{"@timestamp":`) wordt vanaf
+ * die plek afgeknipt en als object teruggegeven. Lukt het parsen niet, dan wordt
+ * de fout gelogd en komt de regel als tekst terug.
+ *
+ * @param {string} containerName - Naam van de container.
+ * @returns {Promise<Array<object|string>>} Lijst met logregels: JSON-objecten of tekst.
+ */
 async function getContainerLogs(containerName) {
     const container = docker.getContainer(containerName);
 
@@ -173,6 +184,21 @@ async function getContainerLogs(containerName) {
         });
 }
 
+/**
+ * Wacht tot er voor alle Request-ID's logregels in de container staan.
+ *
+ * Logs komen soms met vertraging binnen. Daarom wordt de containerlog maximaal
+ * 10 keer opgehaald, met 100 ms pauze ertussen. Na elke poging wordt gekeken of
+ * er voor elk Request-ID minstens één regel is met een passend `trace.id`.
+ * Zodra alles gevonden is stopt het wachten. Is na 10 pogingen nog niet alles
+ * gevonden, dan wordt teruggegeven wat er op dat moment is.
+ *
+ * @param {string} containerName - Naam van de container.
+ * @param {string[]} requestIds - Request-ID's waarvoor logregels verwacht worden.
+ * @returns {Promise<{linesAfter: Array<object|string>, matchingLogLines: object[]}>}
+ *   `linesAfter`: alle logregels van de laatste poging.
+ *   `matchingLogLines`: alleen de regels waarvan `trace.id` overeenkomt met een Request-ID.
+ */
 async function waitForRequestLogs(containerName, requestIds) {
     const expectedRequestIds = new Set(requestIds);
     let linesAfter = [];
@@ -207,6 +233,25 @@ async function waitForRequestLogs(containerName, requestIds) {
     return { linesAfter, matchingLogLines };
 }
 
+/**
+ * Controleert na een scenario of de container de verwachte logregels heeft
+ * geschreven.
+ *
+ * Doet niets als er geen container, geen Request-ID's of geen beginstand van
+ * de log is. Anders wordt er gewacht op de logregels en worden twee dingen
+ * gecontroleerd:
+ *  1. Er is voor elk Request-ID minstens één logregel.
+ *  2. Het aantal nieuwe logregels sinds het begin van het scenario is gelijk aan
+ *     het aantal regels met een test-Request-ID + 1, zodat onverwachte extra
+ *     regels opvallen.
+ *
+ * Een afwijking geeft alleen een waarschuwing (`logger.warn`), de test faalt niet.
+ *
+ * @param {object} context - Cucumber-context van het scenario.
+ * @param {object} logger - Logger voor de waarschuwingen.
+ * @param {{name: string}} scenario - Het huidige scenario.
+ * @returns {Promise<void>}
+ */
 async function assertExpectedLogLines(context, logger, scenario) {
     if (context.dockerContainer === undefined || 
         context.requestIds === undefined || 
