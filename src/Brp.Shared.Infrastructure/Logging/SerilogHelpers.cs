@@ -332,15 +332,6 @@ public static class SerilogHelpers
                         options.MaskingOperators.Clear();
                         options.MaskProperties.AddRange(maskProperties);
                     })
-                    // .WriteTo.PersistentFile(
-                    //     formatter: config.ConfigureLoggingWithEcsTextFormatter(serviceProvider), formatter in de console loggen hicham 
-                    //     path: ecsPath,
-                    //     fileSizeLimitBytes: fileSizeLimitBytes,
-                    //     rollOnFileSizeLimit: true,
-                    //     retainedFileCountLimit: retainedFileCountLimit,
-                    //     preserveLogFilename: true,
-                    //     shared: true
-                    // )
                     .WriteTo.Console(config.ConfigureLoggingWithEcsTextFormatter(serviceProvider))
                 );
         //}
@@ -349,16 +340,7 @@ public static class SerilogHelpers
             // logger.Information("Enable secured file logging using Elasticsearch Common Schema format. Path: {Path}, size limit: {FileSizeLimitBytes}, retained file count limit: {RetainedFileCountLimit}", ecsSecuredPath, fileSizeLimitBytes, retainedFileCountLimit);
             config
                 .WriteTo.Logger(lc => lc
-                    .Enrich.WithProperty("log_type", "secure")
-                //     .WriteTo.PersistentFile(
-                //         formatter: config.ConfigureSecuredLoggingWithEcsTextFormatter(serviceProvider),
-                //         path: ecsSecuredPath,
-                //         fileSizeLimitBytes: fileSizeLimitBytes,
-                //         rollOnFileSizeLimit: true,
-                //         retainedFileCountLimit: retainedFileCountLimit,
-                //         preserveLogFilename: true,
-                //         shared: true
-                     )
+                    .Enrich.WithProperty("log_type", "secure"))
                     .WriteTo.Console(config.ConfigureSecuredLoggingWithEcsTextFormatter(serviceProvider));
                 //);
         //}
