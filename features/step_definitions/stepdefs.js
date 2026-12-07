@@ -163,8 +163,9 @@ async function getContainerLogs(containerName) {
     };
 
     const logs = await container.logs(options);
+    const logText = decodeDockerLogStream(logs).toString('utf8');
 
-    return logs.toString("utf8")
+    return logText
         .split("\n")
         .filter((line) => line.trim() !== "")
         .map((line) => {
@@ -182,6 +183,54 @@ async function getContainerLogs(containerName) {
 
             return line;
         });
+}
+
+
+/**
+ * Haalt de logtekst uit de gegevens uit de Docker-stream.
+ *
+ * Docker zet soms extra informatie voor de logtekst. Deze functie haalt die
+ * extra informatie weg en zet de logtekst uit de blokken achter elkaar.
+ * Herkent de functie de blokken niet, dan geeft ze de gegevens ongewijzigd terug.
+ *
+ * @param {Buffer} buffer De gegevens die Docker heeft teruggestuurd.
+ * @returns {Buffer} De logtekst, of de oorspronkelijke gegevens als die niet
+ *                   als Dockerblokken herkend worden.
+ */
+  function decodeDockerLogStream(buffer) {
+    const frames = [];
+    let offset = 0;
+
+     // Lees de Docker-uitvoer stukje voor stukje.
+    while (offset + 8 <= buffer.length) {
+        const streamType = buffer[offset];
+        const reservedBytesAreZero =
+            buffer[offset + 1] === 0 &&
+            buffer[offset + 2] === 0 &&
+            buffer[offset + 3] === 0;
+
+        // De eerste 8 bytes bevatten informatie over het stukje:
+        // het uitvoerkanaal en de lengte van de logtekst.
+        const frameLength = buffer.readUInt32BE(offset + 4);
+        const frameEnd = offset + 8 + frameLength;
+
+        // Controleer of de header klopt en of het hele stukje aanwezig is.
+        if (
+            ![1, 2].includes(streamType) ||
+            !reservedBytesAreZero ||
+            frameEnd > buffer.length
+        ) {
+            // Onverwachte uitvoer: geef de oorspronkelijke gegevens terug.
+            return buffer;
+        }
+
+        // Bewaar alleen de logtekst, zonder de 8 bytes met Docker-informatie.
+        frames.push(buffer.subarray(offset + 8, frameEnd));
+        offset = frameEnd;
+    }
+
+    // Zet alle logteksten achter elkaar. Bij onvolledige uitvoer: niets aanpassen.
+    return offset === buffer.length ? Buffer.concat(frames) : buffer;
 }
 
 /**
@@ -267,6 +316,13 @@ async function assertExpectedLogLines(context, logger, scenario) {
     const matchingLogLines = requestLogResult.matchingLogLines;
     const dockerLogDelta = dockerLogLinesAfter.length - context.dockerLogLinesBefore;
    
+// Nieuwe Dockerregels zonder de Request-ID van dit scenario
+    const unmatchedDockerLogLines = dockerLogLinesAfter
+      .slice(context.dockerLogLinesBefore)
+      .filter((line) =>
+          typeof line !== 'object' ||
+          !context.requestIds.includes(line['trace.id']));  
+
     for (const requestId of context.requestIds) {
         const requestMatchingLogLines = matchingLogLines.filter(
             (line) => line['trace.id'] === requestId
@@ -278,11 +334,17 @@ async function assertExpectedLogLines(context, logger, scenario) {
         );
     }
   }
-    if (dockerLogDelta !== matchingLogLines.length + 1) {
+    if (dockerLogDelta !== (matchingLogLines.length + 0)) {
         logger.warn(
             `${scenario.name}. Dockerlogtoename ${dockerLogDelta}, ` +
             `regels met test Request-ID ${matchingLogLines.length}`
         );
+
+        logger.warn(
+            `${scenario.name}. Dockerlogtoename ${dockerLogDelta}, ` +
+            `regels met test Request-ID ${matchingLogLines.length}`,
+            { unmatchedDockerLogLines });
+        
     }
 
 }

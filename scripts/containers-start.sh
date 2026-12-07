@@ -11,4 +11,4 @@ docker compose \
     -f .docker/referentie-api.yml \
     -f .docker/autorisatie-protocollering-proxy.yml \
     "${PROFILE_ARGS[@]}" \
-    up -d
+    up -d --wait
