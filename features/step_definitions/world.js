@@ -120,7 +120,6 @@ class World {
         ]);
 
         this.context.logContainerName = '';
-        this.context.logFileToAssert = './test-data/logs/brp-proxy.json';
         this.context.downstreamApiDataPath = './test-data/DownstreamApi';
 
         this.addAcceptGezagVersionHeader = false;
