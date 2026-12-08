@@ -119,7 +119,8 @@ class World {
             ['verblijfhistorie', 'brphistorie']
         ]);
 
-        this.context.logFileToAssert = './test-data/logs/brp-proxy.json';
+        // container waarvan de console log wordt gecontroleerd op logregels per request (overschrijfbaar via world parameters)
+        this.context.logContainerName = '';
         this.context.downstreamApiDataPath = './test-data/DownstreamApi';
 
         this.addAcceptGezagVersionHeader = false;
