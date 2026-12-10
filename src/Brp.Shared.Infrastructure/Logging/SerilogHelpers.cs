@@ -40,7 +40,6 @@ public static class SerilogHelpers
     /// 
     /// Afhankelijk van settings worden log regels weggeschreven naar de volgende log providers/sinks
     /// - Console als in appSettings.json de LogLevel voor Serilog op Debug is gezet (Serilog:MinimumLevel:Override:Serilog)
-    /// - File in Elastic Common Schema formaat als in appSettings.json het pad naar een log bestand is opgegeven (Ecs:Path)
     /// </summary>
     /// <param name="builder"></param>
     /// <param name="logger"></param>
@@ -135,11 +134,10 @@ public static class SerilogHelpers
                 .Destructure.UsingAttributes(x => x.IgnoreNullProperties = true)
                 .Destructure.JsonNetTypes()
                 .Enrich.FromLogContext()
-                .Enrich.WithExceptionDetails()
-                ;
+                .Enrich.WithExceptionDetails();
 
             context.ConfigureConsoleLogging(logger);
-            context.ConfigureElasticLogging(serviceProvider, config, maskProperties, logger);
+            ConfigureElasticLogging(serviceProvider, config, maskProperties);
         };
     }
 
@@ -300,7 +298,8 @@ public static class SerilogHelpers
         }
     }
 
-    private static void ConfigureElasticLogging(this HostBuilderContext context, IServiceProvider serviceProvider, LoggerConfiguration config, IEnumerable<string> maskProperties, Serilog.ILogger logger)
+    private static void ConfigureElasticLogging(IServiceProvider serviceProvider, 
+    LoggerConfiguration config, IEnumerable<string> maskProperties)
     {
             config
                 .WriteTo.Logger(lc => lc
@@ -313,8 +312,8 @@ public static class SerilogHelpers
                 .WriteTo.Console(config.ConfigureLoggingWithEcsTextFormatter(serviceProvider))
                 );
             config
-                .WriteTo.Logger(lc => lc
-                    .Enrich.WithProperty("log_type", "secure") )
-                .WriteTo.Console(config.ConfigureSecuredLoggingWithEcsTextFormatter(serviceProvider));
+                .WriteTo.Logger(lc => lc.Enrich.WithProperty("log_type", "secure")
+                .WriteTo.Console(config.ConfigureSecuredLoggingWithEcsTextFormatter(serviceProvider))
+                );
     }
 }

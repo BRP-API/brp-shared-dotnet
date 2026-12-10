@@ -39,7 +39,7 @@ try
     builder.SetupRequestValidation();
 
     var dbSection = builder.Configuration.GetSection("Db");
-    var connectionString = $"Host={dbSection["Host"]};Username={dbSection["Username"]};Password={dbSection["Password"]};Database={dbSection["Database"]};";
+    var connectionString = $"Host={dbSection["Host"]};Username={dbSection["Username"]};Password={dbSection["Password"]};Database={dbSection["Database"]}";
     var wellKnownEndpoint = builder.Configuration["OAuth:Authority:WellKnown"] ?? "nam/.well-known/openid-configuration";
 
     builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
