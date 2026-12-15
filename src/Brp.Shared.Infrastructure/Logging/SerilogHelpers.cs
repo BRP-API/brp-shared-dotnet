@@ -14,7 +14,6 @@ using Serilog;
 using Serilog.Enrichers.Sensitive;
 using Serilog.Events;
 using Serilog.Exceptions;
-using System.Text;
 
 namespace Brp.Shared.Infrastructure.Logging;
 
@@ -38,16 +37,17 @@ public static class SerilogHelpers
     /// 
     /// Voeg de aanroep 'builder.Services.AddHttpContextAccessor();' toe vóór de aanroep van 'SetupSerilog' zodat de HttpContext instance kan worden uitgelezen voor het genereren van de request log
     /// 
-    /// Afhankelijk van settings worden log regels weggeschreven naar de volgende log providers/sinks
-    /// - Console als in appSettings.json de LogLevel voor Serilog op Debug is gezet (Serilog:MinimumLevel:Override:Serilog)
+    /// Log regels worden in Elastic Common Schema formaat naar de console geschreven:
+    /// - een regel met gemaskeerde PII gegevens (log_type: insecure)
+    /// - een regel zonder masking, met request- en response body (log_type: secure)
     /// </summary>
     /// <param name="builder"></param>
-    /// <param name="logger"></param>
+    /// <param name="logger">wordt niet meer gebruikt; behouden zodat bestaande aanroepen blijven compileren</param>
     public static void SetupSerilog(this WebApplicationBuilder builder, Serilog.ILogger logger)
     {
         builder.Logging.ClearProviders();
 
-        builder.Host.UseSerilog(Configure(logger));
+        builder.Host.UseSerilog(Configure());
     }
 
     /// <summary>
@@ -122,7 +122,7 @@ public static class SerilogHelpers
         httpContext.MapToDiagnosticContext(diagnosticContext);
     }
 
-    private static Action<HostBuilderContext, IServiceProvider, LoggerConfiguration> Configure(Serilog.ILogger logger)
+    private static Action<HostBuilderContext, IServiceProvider, LoggerConfiguration> Configure()
     {
         return (context, serviceProvider, config) =>
         {
@@ -136,7 +136,6 @@ public static class SerilogHelpers
                 .Enrich.FromLogContext()
                 .Enrich.WithExceptionDetails();
 
-            context.ConfigureConsoleLogging(logger);
             ConfigureElasticLogging(serviceProvider, config, maskProperties);
         };
     }
@@ -147,37 +146,6 @@ public static class SerilogHelpers
         config.MinimumLevel.Override("Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddleware", LogEventLevel.Fatal);
 
         return config;
-    }
-
-    private static bool LogLevelIsDebug(this HostBuilderContext context)
-    {
-        var serilogLogLevel = context.Configuration["Serilog:MinimumLevel:Override:Serilog"];
-
-        return !string.IsNullOrWhiteSpace(serilogLogLevel) && serilogLogLevel == "Debug";
-    }
-
-    private const string ConsoleLogTemplate = "[{Timestamp:HH:mm:ss} {Level}] {SourceContext}{NewLine}{Message:lj}{NewLine}{Exception}{NewLine}";
-
-    private static void ConfigureConsoleLogging(this HostBuilderContext context, Serilog.ILogger logger)
-    {
-        var logLevelIsDebug = context.LogLevelIsDebug();
-        if (!context.HostingEnvironment.IsDevelopment() && !logLevelIsDebug)
-        {
-            return;
-        }
-
-        StringBuilder sb = new();
-        if (context.HostingEnvironment.IsDevelopment())
-        {
-            sb.Append("Hosting Environment: Development");
-        }
-        if (logLevelIsDebug)
-        {
-            if (sb.Length > 0) { sb.Append(", "); }
-            sb.Append("Log level: Debug");
-        }
-
-        logger.Information("Enable debug console logging. {Reasons}", sb);
     }
 
     private static EcsTextFormatter<EcsDocument> ConfigureLoggingWithEcsTextFormatter(this LoggerConfiguration config, IServiceProvider serviceProvider)
