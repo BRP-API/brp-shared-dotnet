@@ -10,10 +10,6 @@ services:
     environment:
       - ASPNETCORE_ENVIRONMENT=Release
       - ASPNETCORE_URLS=http://+:8080
-      - Ecs__Path=/var/log/brp-autorisatie-protocollering.json
-      - Ecs__SecuredPath=/var/log/brp-autorisatie-protocollering-secured.json
-      - Ecs__FileSizeLimitBytes=1073741824
-      - Ecs__RetainedFileCountLimit=10
       - Db__Host=postgres
       - Db__Username=root
       - Db__Password=root
@@ -23,7 +19,6 @@ services:
     ports:
       - "8080:8080"
     volumes:
-      - ../test-data/logs:/var/log
       - ./configuration:/app/configuration
     networks:
       - brp-api-network
