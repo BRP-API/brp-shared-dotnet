@@ -6,7 +6,6 @@ const { rollbackSqlStatements } = require('./postgresqlHelpers');
 const { rollback } = require('./postgresqlHelpers-2');
 const { resetGezagStubs } = require('./gezag-wiremock');
 const fs = require('node:fs');
-const { waitForLogLinesPerTraceId } = require('./containerLogHelpers');
 
 setWorldConstructor(World);
 
@@ -43,8 +42,7 @@ AfterAll(async function() {
     globalThis.logger.debug(`pool ended. Counts => total: ${globalThis.pool.totalCount}, idle: ${globalThis.pool.idleCount}, waiting: ${globalThis.pool.waitingCount}`);
 });
 
-Before(async function({ pickle }) {
-    this.context.requestIds = [];
+Before(function({ pickle }) {
     globalThis.scenario = {
         name: pickle.name,
         tags: pickle.tags.map((t) => t.name)
@@ -59,9 +57,11 @@ Before(async function({ pickle }) {
         globalThis.logger.debug('create db pool');
         globalThis.pool = new Pool(this.context.sql.poolConfig);
     }
-    
-    this.context.scenarioStart = new Date().toISOString();
-    this.context.requestIds = [];
+
+    if(this.context.logFileToAssert !== undefined && fs.existsSync(this.context.logFileToAssert)) {
+        const array = fs.readFileSync(this.context.logFileToAssert).toString().split("\n");
+        this.context.nrOfLogLines = array.length;
+    }
 
     this.context.baseUrl = this.context.apiUrl;
 
@@ -137,25 +137,20 @@ function rollbackTempfiles(context) {
     }
 }
 
-// per request worden 2 logregels gelogd: één met gemaskeerde PII gegevens en één zonder
-const EXPECTED_LOG_LINES_PER_REQUEST = 2;
 async function assertExpectedLogLines(context, logger, scenario) {
-    if(!context.logContainerName || !context.requestIds?.length) {
-        return;
-    }
-
-    let counts;
-    try {
-        counts = await waitForLogLinesPerTraceId(context.logContainerName, context.scenarioStart, context.requestIds, EXPECTED_LOG_LINES_PER_REQUEST);
-    }
-    catch(e) {
-        logger.warn(`${scenario.name}. kan container log van '${context.logContainerName}' niet lezen: ${e.message}`);
-        return;
-    }
-
-    for(const [requestId, count] of counts) {
-        if(count !== EXPECTED_LOG_LINES_PER_REQUEST) {
-            logger.warn(`${scenario.name}. request ${requestId}: ${count} logregels, verwacht ${EXPECTED_LOG_LINES_PER_REQUEST}`);
+    if(context.logFileToAssert !== undefined && fs.existsSync(context.logFileToAssert)) {
+        let array = fs.readFileSync(context.logFileToAssert).toString().split("\n");
+        if(context.nrOfLogLines + 1 != array.length) {
+            // wacht 50 ms en check vervolgens nog een keer of er een log regel is toegevoegd
+            await sleep(50);
+            array = fs.readFileSync(context.logFileToAssert).toString().split("\n");
+            if(context.nrOfLogLines + 1 !== array.length) {
+                logger.warn(`${scenario.name}. nr of loglines ${array.length} should be ${context.nrOfLogLines + 1}`);
+            }
         }
     }
-  }
+}
+
+function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+}
