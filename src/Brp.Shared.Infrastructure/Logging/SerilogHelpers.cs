@@ -21,6 +21,10 @@ public static class SerilogHelpers
 {
     /// <summary>
     /// Setup stage 1 van Serilog's [two-stage initialization](https://github.com/serilog/serilog-aspnetcore#two-stage-initialization)
+    ///
+    /// Ook de log regels die tijdens het opstarten worden geschreven, zijn in Elastic Common Schema formaat,
+    /// zodat elke regel op de console door het logplatform kan worden verwerkt.
+    /// Ze krijgen log_type 'insecure': het zijn geen request logs en ze bevatten geen persoonsgegevens.
     /// </summary>
     /// <returns>Serilog.ILogger</returns>
     public static Serilog.ILogger SetupSerilogBootstrapLogger()
@@ -28,7 +32,8 @@ public static class SerilogHelpers
         return new LoggerConfiguration()
             .MinimumLevel.Override("Microsoft", Serilog.Events.LogEventLevel.Information)
             .Enrich.FromLogContext()
-            .WriteTo.Console()
+            .Enrich.WithProperty("log_type", "insecure")
+            .WriteTo.Console(new EcsTextFormatter())
             .CreateBootstrapLogger();
     }
 
@@ -259,6 +264,16 @@ public static class SerilogHelpers
                     break;
                 case LogConstants.Protocollering:
                     diagnosticContext.Set(key, item.Value, true);
+                    break;
+                case LogConstants.Meldingen:
+                    try
+                    {
+                        diagnosticContext.Set(key, JArray.Parse(item.Value!.ToJsonCompact()), true);
+                    }
+                    catch
+                    {
+                        diagnosticContext.Set("error", $"destructuring voorbereiding gefaald voor '{key}'");
+                    }
                     break;
                 default:
                     break;

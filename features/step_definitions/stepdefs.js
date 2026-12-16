@@ -22,14 +22,15 @@ function persoonAanduidingenVerwijderen(personen) {
     }
 }
 
-After({tags: 'not @fout-case'}, function({ pickle }) {
+// Logging-scenario's gaan over de logregels; de response wordt daar niet gevalideerd.
+After({tags: 'not @fout-case and not @logging'}, function({ pickle }) {
     // tijdelijk in dan stap toegevoegde persoon aanduiding verwijderen
     persoonAanduidingenVerwijderen(this.context.expected?.personen);
 
     valideer200Response(this.context, !pickle.tags.map((t) => t.name).includes('@valideer-volgorde'));
 });
 
-After({tags: '@fout-case'}, function() {
+After({tags: '@fout-case and not @logging'}, function() {
     valideerProblemDetailsResponse(this.context);
 });
 
@@ -58,6 +59,9 @@ Before(async function({ pickle }) {
     if(globalThis.pool === undefined) {
         globalThis.logger.debug('create db pool');
         globalThis.pool = new Pool(this.context.sql.poolConfig);
+        // Een idle verbinding die wordt verbroken (bijv. omdat de database wordt gestopt) mag het scenario niet laten falen.
+        // De pool verwijdert de verbinding zelf; de volgende query maakt een nieuwe verbinding.
+        globalThis.pool.on('error', (err) => globalThis.logger.info(`idle db-verbinding verbroken: ${err.message}`));
     }
     
     this.context.scenarioStart = new Date().toISOString();

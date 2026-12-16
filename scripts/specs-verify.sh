@@ -111,5 +111,19 @@ npx cucumber-js -f json:./test-reports/cucumber-js/bewoningen/test-result.json \
                 > /dev/null
 if [[ $? -ne 0 ]]; then EXIT_CODE=1; fi
 
+# logging
+# Scenario's voor eisen die nog niet zijn geïmplementeerd, zijn getagd met @in-ontwikkeling en draaien hier niet mee.
+
+echo "#### logging"
+
+npx cucumber-js -f json:./test-reports/cucumber-js/logging/test-result.json \
+                -f summary:./test-reports/cucumber-js/logging/test-result-summary.txt \
+                -f summary \
+                features/logging \
+                -p AenP \
+                --tags "not @in-ontwikkeling" \
+                > /dev/null
+if [[ $? -ne 0 ]]; then EXIT_CODE=1; fi
+
 # Exit with error code if any command failed
 exit $EXIT_CODE
