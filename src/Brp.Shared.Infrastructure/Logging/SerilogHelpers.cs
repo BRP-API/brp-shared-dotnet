@@ -237,47 +237,37 @@ public static class SerilogHelpers
                 case LogConstants.Autorisatie:
                 case LogConstants.RequestHeaders:
                 case LogConstants.ResponseHeaders:
-                    try
-                    {
-                        diagnosticContext.Set(key, JObject.Parse(item.Value!.ToJsonCompact()), true);
-                    }
-                    catch
-                    {
-                        diagnosticContext.Set("error", $"destructuring voorbereiding gefaald voor '{key}'");
-                    }
+                    diagnosticContext.SetGestructureerd(key, $"'{key}'", () => JObject.Parse(item.Value!.ToJsonCompact()));
                     break;
                 case MapToEcsKeys.EcsRequestBody:
                 case MapToEcsKeys.EcsResponseBody:
-                    var val = item.Value as string;
-                    if (!string.IsNullOrWhiteSpace(val))
+                    if (item.Value is string val && !string.IsNullOrWhiteSpace(val))
                     {
-                        try
-                        {
-                            // remove 'ecs.' from property name
-                            diagnosticContext.Set(key[4..], JObject.Parse(val!), true);
-                        }
-                        catch
-                        {
-                            diagnosticContext.Set("error", $"destructuring voorbereiding gefaald voor {key[4..]}");
-                        }
+                        // remove 'ecs.' from property name
+                        diagnosticContext.SetGestructureerd(key[4..], key[4..], () => JObject.Parse(val));
                     }
                     break;
                 case LogConstants.Protocollering:
                     diagnosticContext.Set(key, item.Value, true);
                     break;
                 case LogConstants.Meldingen:
-                    try
-                    {
-                        diagnosticContext.Set(key, JArray.Parse(item.Value!.ToJsonCompact()), true);
-                    }
-                    catch
-                    {
-                        diagnosticContext.Set("error", $"destructuring voorbereiding gefaald voor '{key}'");
-                    }
+                    diagnosticContext.SetGestructureerd(key, $"'{key}'", () => JArray.Parse(item.Value!.ToJsonCompact()));
                     break;
                 default:
                     break;
             }
+        }
+    }
+
+    private static void SetGestructureerd(this IDiagnosticContext diagnosticContext, string naam, string naamInFout, Func<JToken> parse)
+    {
+        try
+        {
+            diagnosticContext.Set(naam, parse(), true);
+        }
+        catch
+        {
+            diagnosticContext.Set("error", $"destructuring voorbereiding gefaald voor {naamInFout}");
         }
     }
 
