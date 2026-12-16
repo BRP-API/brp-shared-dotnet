@@ -280,7 +280,7 @@ public static class SerilogHelpers
                     .Enrich.WithSensitiveDataMasking(options =>
                     {
                         options.MaskingOperators.Clear();
-                        options.MaskProperties.AddRange(maskProperties);
+                        options.MaskProperties.AddRange(maskProperties.Select(MaskProperty.WithDefaults));
                     })
                 .WriteTo.Console(config.ConfigureLoggingWithEcsTextFormatter(serviceProvider))
                 );
