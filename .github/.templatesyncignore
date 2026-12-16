@@ -7,3 +7,4 @@ scripts/generate-cucumber-reports.js
 scripts/generate-step-summary.js
 scripts/specs-verify.sh
 .github/actions/
+.github/dependabot.yml
