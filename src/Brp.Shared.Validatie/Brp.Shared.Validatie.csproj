@@ -10,7 +10,6 @@
     <PackageReference Include="FluentValidation" Version="12.2.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="Serilog.AspNetCore" Version="11.0.1" />
-    <PackageReference Include="Serilog.Enrichers.Sensitive" Version="2.1.0" />
   </ItemGroup>
 
   <ItemGroup>
