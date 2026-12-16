@@ -1,3 +1,4 @@
+using Brp.Shared.Infrastructure.Autorisatie;
 using Brp.Shared.Infrastructure.Http;
 using Brp.Shared.Infrastructure.ProblemDetails;
 using Microsoft.AspNetCore.Http;
@@ -23,7 +24,12 @@ public static class UnauthenticatedHandler
                 context.Items.Add("Autorisatie", "geen Authorization header");
             }
 
-            var problemDetails = context.Request.CreateProblemDetailsFor(StatusCodes.Status401Unauthorized);
+            // Kon de IdP niet worden bereikt, dan ligt het probleem niet bij de consumer
+            var statusCode = context.IsIdpNietBeschikbaarVoor()
+                ? StatusCodes.Status503ServiceUnavailable
+                : StatusCodes.Status401Unauthorized;
+
+            var problemDetails = context.Request.CreateProblemDetailsFor(statusCode);
 
             await context.Response.WriteProblemDetailsAsync(problemDetails);
 

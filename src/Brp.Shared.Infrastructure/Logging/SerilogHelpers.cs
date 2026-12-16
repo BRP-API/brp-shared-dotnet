@@ -21,6 +21,10 @@ public static class SerilogHelpers
 {
     /// <summary>
     /// Setup stage 1 van Serilog's [two-stage initialization](https://github.com/serilog/serilog-aspnetcore#two-stage-initialization)
+    ///
+    /// Ook de log regels die tijdens het opstarten worden geschreven, zijn in Elastic Common Schema formaat,
+    /// zodat elke regel op de console door het logplatform kan worden verwerkt.
+    /// Ze krijgen log_type 'insecure': het zijn geen request logs en ze bevatten geen persoonsgegevens.
     /// </summary>
     /// <returns>Serilog.ILogger</returns>
     public static Serilog.ILogger SetupSerilogBootstrapLogger()
@@ -28,7 +32,8 @@ public static class SerilogHelpers
         return new LoggerConfiguration()
             .MinimumLevel.Override("Microsoft", Serilog.Events.LogEventLevel.Information)
             .Enrich.FromLogContext()
-            .WriteTo.Console()
+            .Enrich.WithProperty("log_type", "insecure")
+            .WriteTo.Console(new EcsTextFormatter())
             .CreateBootstrapLogger();
     }
 
@@ -232,37 +237,37 @@ public static class SerilogHelpers
                 case LogConstants.Autorisatie:
                 case LogConstants.RequestHeaders:
                 case LogConstants.ResponseHeaders:
-                    try
-                    {
-                        diagnosticContext.Set(key, JObject.Parse(item.Value!.ToJsonCompact()), true);
-                    }
-                    catch
-                    {
-                        diagnosticContext.Set("error", $"destructuring voorbereiding gefaald voor '{key}'");
-                    }
+                    diagnosticContext.SetGestructureerd(key, $"'{key}'", () => JObject.Parse(item.Value!.ToJsonCompact()));
                     break;
                 case MapToEcsKeys.EcsRequestBody:
                 case MapToEcsKeys.EcsResponseBody:
-                    var val = item.Value as string;
-                    if (!string.IsNullOrWhiteSpace(val))
+                    if (item.Value is string val && !string.IsNullOrWhiteSpace(val))
                     {
-                        try
-                        {
-                            // remove 'ecs.' from property name
-                            diagnosticContext.Set(key[4..], JObject.Parse(val!), true);
-                        }
-                        catch
-                        {
-                            diagnosticContext.Set("error", $"destructuring voorbereiding gefaald voor {key[4..]}");
-                        }
+                        // remove 'ecs.' from property name
+                        diagnosticContext.SetGestructureerd(key[4..], key[4..], () => JObject.Parse(val));
                     }
                     break;
                 case LogConstants.Protocollering:
                     diagnosticContext.Set(key, item.Value, true);
                     break;
+                case LogConstants.Meldingen:
+                    diagnosticContext.SetGestructureerd(key, $"'{key}'", () => JArray.Parse(item.Value!.ToJsonCompact()));
+                    break;
                 default:
                     break;
             }
+        }
+    }
+
+    private static void SetGestructureerd(this IDiagnosticContext diagnosticContext, string naam, string naamInFout, Func<JToken> parse)
+    {
+        try
+        {
+            diagnosticContext.Set(naam, parse(), true);
+        }
+        catch
+        {
+            diagnosticContext.Set("error", $"destructuring voorbereiding gefaald voor {naamInFout}");
         }
     }
 

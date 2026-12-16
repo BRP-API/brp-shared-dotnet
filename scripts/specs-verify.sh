@@ -6,7 +6,7 @@ EXIT_CODE=0
 
 echo "#### Step definitions validatie"
 
-npx cucumber-js -f json:./test-reports/cucumber-js/step-definitions/test-result-zonder-dependency-integratie.json \
+npx --ignore-scripts cucumber-js -f json:./test-reports/cucumber-js/step-definitions/test-result-zonder-dependency-integratie.json \
                 -f summary:./test-reports/cucumber-js/step-definitions/test-result-zonder-dependency-integratie-summary.txt \
                 -f summary \
                 features/docs \
@@ -14,7 +14,7 @@ npx cucumber-js -f json:./test-reports/cucumber-js/step-definitions/test-result-
                 > /dev/null
 if [[ $? -ne 0 ]]; then EXIT_CODE=1; fi
 
-npx cucumber-js -f json:./test-reports/cucumber-js/step-definitions/test-result-integratie.json \
+npx --ignore-scripts cucumber-js -f json:./test-reports/cucumber-js/step-definitions/test-result-integratie.json \
                 -f summary:./test-reports/cucumber-js/step-definitions/test-result-integratie-summary.txt \
                 -f summary \
                 features/docs \
@@ -22,7 +22,7 @@ npx cucumber-js -f json:./test-reports/cucumber-js/step-definitions/test-result-
                 > /dev/null
 if [[ $? -ne 0 ]]; then EXIT_CODE=1; fi
 
-npx cucumber-js -f json:./test-reports/cucumber-js/step-definitions/test-result-informatie-api.json \
+npx --ignore-scripts cucumber-js -f json:./test-reports/cucumber-js/step-definitions/test-result-informatie-api.json \
                 -f summary:./test-reports/cucumber-js/step-definitions/test-result-informatie-api-summary.txt \
                 -f summary \
                 features/docs \
@@ -30,7 +30,7 @@ npx cucumber-js -f json:./test-reports/cucumber-js/step-definitions/test-result-
                 > /dev/null
 if [[ $? -ne 0 ]]; then EXIT_CODE=1; fi
 
-npx cucumber-js -f json:./test-reports/cucumber-js/step-definitions/test-result-data-api.json \
+npx --ignore-scripts cucumber-js -f json:./test-reports/cucumber-js/step-definitions/test-result-data-api.json \
                 -f summary:./test-reports/cucumber-js/step-definitions/test-result-data-api-summary.txt \
                 -f summary \
                 features/docs \
@@ -38,7 +38,7 @@ npx cucumber-js -f json:./test-reports/cucumber-js/step-definitions/test-result-
                 > /dev/null
 if [[ $? -ne 0 ]]; then EXIT_CODE=1; fi
 
-npx cucumber-js -f json:./test-reports/cucumber-js/step-definitions/test-result-gezag-api.json \
+npx --ignore-scripts cucumber-js -f json:./test-reports/cucumber-js/step-definitions/test-result-gezag-api.json \
                 -f summary:./test-reports/cucumber-js/step-definitions/test-result-gezag-api-summary.txt \
                 -f summary \
                 features/docs \
@@ -46,7 +46,7 @@ npx cucumber-js -f json:./test-reports/cucumber-js/step-definitions/test-result-
                 > /dev/null
 if [[ $? -ne 0 ]]; then EXIT_CODE=1; fi
 
-npx cucumber-js -f json:./test-reports/cucumber-js/step-definitions/test-result-gezag-api-deprecated.json \
+npx --ignore-scripts cucumber-js -f json:./test-reports/cucumber-js/step-definitions/test-result-gezag-api-deprecated.json \
                 -f summary:./test-reports/cucumber-js/step-definitions/test-result-gezag-api-deprecated-summary.txt \
                 -f summary \
                 features/docs \
@@ -58,7 +58,7 @@ if [[ $? -ne 0 ]]; then EXIT_CODE=1; fi
 
 echo "#### personen input validatie, autorisatie en protocollering"
 
-npx cucumber-js -f json:./test-reports/cucumber-js/personen/test-result.json \
+npx --ignore-scripts cucumber-js -f json:./test-reports/cucumber-js/personen/test-result.json \
                 -f summary:./test-reports/cucumber-js/personen/test-result-summary.txt \
                 -f summary \
                 features/validatie/personen \
@@ -73,7 +73,7 @@ if [[ $? -ne 0 ]]; then EXIT_CODE=1; fi
 
 echo "#### reisdocumenten input validatie, autorisatie en protocollering"
 
-npx cucumber-js -f json:./test-reports/cucumber-js/reisdocumenten/test-result.json \
+npx --ignore-scripts cucumber-js -f json:./test-reports/cucumber-js/reisdocumenten/test-result.json \
                 -f summary:./test-reports/cucumber-js/reisdocumenten/test-result-summary.txt \
                 -f summary \
                 features/validatie/reisdocumenten \
@@ -87,7 +87,7 @@ if [[ $? -ne 0 ]]; then EXIT_CODE=1; fi
 
 echo "#### verblijfplaatshistorie input validatie, autorisatie en protocollering"
 
-npx cucumber-js -f json:./test-reports/cucumber-js/verblijfplaatshistorie/test-result.json \
+npx --ignore-scripts cucumber-js -f json:./test-reports/cucumber-js/verblijfplaatshistorie/test-result.json \
                 -f summary:./test-reports/cucumber-js/verblijfplaatshistorie/test-result-summary.txt \
                 -f summary \
                 features/validatie/verblijfplaatshistorie \
@@ -101,13 +101,27 @@ if [[ $? -ne 0 ]]; then EXIT_CODE=1; fi
 
 echo "#### bewoningen input validatie, autorisatie en protocollering"
 
-npx cucumber-js -f json:./test-reports/cucumber-js/bewoningen/test-result.json \
+npx --ignore-scripts cucumber-js -f json:./test-reports/cucumber-js/bewoningen/test-result.json \
                 -f summary:./test-reports/cucumber-js/bewoningen/test-result-summary.txt \
                 -f summary \
                 features/validatie/bewoningen \
                 features/autorisatie/bewoning \
                 features/protocollering/bewoning \
                 -p AenP \
+                > /dev/null
+if [[ $? -ne 0 ]]; then EXIT_CODE=1; fi
+
+# logging
+# Scenario's voor eisen die nog niet zijn geïmplementeerd, zijn getagd met @in-ontwikkeling en draaien hier niet mee.
+
+echo "#### logging"
+
+npx --ignore-scripts cucumber-js -f json:./test-reports/cucumber-js/logging/test-result.json \
+                -f summary:./test-reports/cucumber-js/logging/test-result-summary.txt \
+                -f summary \
+                features/logging \
+                -p AenP \
+                --tags "not @in-ontwikkeling" \
                 > /dev/null
 if [[ $? -ne 0 ]]; then EXIT_CODE=1; fi
 

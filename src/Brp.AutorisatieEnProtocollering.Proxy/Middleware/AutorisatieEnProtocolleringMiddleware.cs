@@ -7,6 +7,8 @@ using Brp.Shared.Infrastructure.Stream;
 using Brp.Shared.Infrastructure.Utils;
 using Brp.Shared.Validatie;
 using Brp.Shared.Validatie.Handlers;
+using Npgsql;
+using Ocelot.Middleware;
 
 namespace Brp.AutorisatieEnProtocollering.Proxy.Middleware;
 
@@ -30,6 +32,26 @@ public class AutorisatieEnProtocolleringMiddleware
             return;
         }
 
+        var orgBodyStream = httpContext.Response.Body;
+        try
+        {
+            await AutoriseerEnProtocolleer(httpContext, orgBodyStream);
+        }
+        catch (Exception ex) when (IsDatabaseNietBeschikbaar(ex))
+        {
+            // De database is nodig om de autorisatie te lezen en om te protocolleren. Zonder protocollering mogen geen
+            // gegevens worden geleverd, dus ook een eventueel al ontvangen response van de downstream api wordt vervangen.
+            httpContext.AddMeldingNietBeschikbaar(DatabaseOorzaak(ex), "database", DatabaseNaam());
+
+            httpContext.Response.Body = orgBodyStream;
+            httpContext.Response.Clear();
+            await httpContext.Response.WriteProblemDetailsAsync(
+                httpContext.Request.CreateProblemDetailsFor(StatusCodes.Status503ServiceUnavailable));
+        }
+    }
+
+    private async Task AutoriseerEnProtocolleer(HttpContext httpContext, Stream orgBodyStream)
+    {
         var requestBody = await httpContext.Request.ReadBodyAsync();
 
         if (!await httpContext.ValidateRequest(_serviceProvider, requestBody))
@@ -44,12 +66,12 @@ public class AutorisatieEnProtocolleringMiddleware
 
         SetAcceptGezagVersionHeaderVoorNieuweAfnemer(httpContext);
 
-        var orgBodyStream = httpContext.Response.Body;
-
         using MemoryStream newBodyStream = new();
         httpContext.Response.Body = newBodyStream;
 
         await _next(httpContext);
+
+        VoegOcelotFoutenToeAanMeldingen(httpContext);
 
         var responseBody = await newBodyStream.ReadAsync(httpContext.Response.UseGzip());
 
@@ -121,6 +143,69 @@ public class AutorisatieEnProtocolleringMiddleware
         httpContext.Items.Add(LogConstants.Protocollering, geleverdePls.ToString().Split(','));
 
         return true;
+    }
+
+    /// <summary>
+    /// Ocelot zet fouten bij het aanroepen van de downstream api (bijv. niet bereikbaar) in de HttpContext.
+    /// Deze worden als melding in de requestlog opgenomen. De melding noemt altijd de downstream api zoals die in ocelot.json staat.
+    /// </summary>
+    private static void VoegOcelotFoutenToeAanMeldingen(HttpContext httpContext)
+    {
+        var fouten = httpContext.Items.Errors();
+        if (fouten == null || fouten.Count == 0)
+        {
+            return;
+        }
+
+        var downstreamRequest = httpContext.Items.DownstreamRequest();
+        var downstream = downstreamRequest != null
+            ? $"{downstreamRequest.Host}:{downstreamRequest.Port}"
+            : null;
+
+        foreach (var fout in fouten)
+        {
+            httpContext.AddMeldingNietBeschikbaar(fout.Exception?.Message ?? fout.Message, "downstream api", downstream);
+        }
+    }
+
+    // Alleen fouten in de verbinding met de database. Een fout die de database zelf meldt (PostgresException) telt alleen mee
+    // als het een verbindingsfout (SQLSTATE-klasse 08) of een ingreep van de beheerder is, zoals een shutdown (klasse 57).
+    // Een fout in een SQL-statement is geen onbeschikbaarheid.
+    private static bool IsDatabaseNietBeschikbaar(Exception exception)
+    {
+        for (var e = exception; e != null; e = e.InnerException)
+        {
+            switch (e)
+            {
+                case PostgresException pe when pe.SqlState.StartsWith("08") || pe.SqlState.StartsWith("57"):
+                    return true;
+                case PostgresException:
+                    return false;
+                case NpgsqlException:
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    // De oorzaak staat in de NpgsqlException; Entity Framework verpakt die in een algemene exception.
+    private static string DatabaseOorzaak(Exception exception)
+    {
+        for (var e = exception; e != null; e = e.InnerException)
+        {
+            if (e is NpgsqlException)
+            {
+                return e.InnerException != null ? $"{e.Message} {e.InnerException.Message}" : e.Message;
+            }
+        }
+        return exception.Message;
+    }
+
+    // Bewust opgebouwd uit de losse instellingen en niet uit de connection string: die bevat het wachtwoord.
+    private string DatabaseNaam()
+    {
+        var db = _configuration.GetSection("Db");
+        return $"{db["Database"]} op {db["Host"]}";
     }
 
     private static (int afnemerId, int? gemeenteCode) GetClaimValues(HttpContext httpContext)
