@@ -20,5 +20,7 @@
     <PackageReference Include="Serilog.AspNetCore" Version="11.0.1" />
     <PackageReference Include="Serilog.Enrichers.Sensitive" Version="2.1.0" />
     <PackageReference Include="Serilog.Exceptions" Version="8.4.0" />
+    <!-- transitief via Serilog.Settings.Configuration -> Microsoft.Extensions.DependencyModel; vastgezet vanwege CVE-2026-128145 en CVE-2026-136570 -->
+    <PackageReference Include="System.Text.Json" Version="11.0.1" />
   </ItemGroup>
 </Project>
